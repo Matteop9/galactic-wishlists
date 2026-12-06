@@ -41,6 +41,15 @@ flipped the week to `settled`, and both `window_open()` and the client treat any
   teammate: all-present-settled-but-one-missing stays `open`; late insert and no-pick overwrite
   pass RLS; a player edit of a settled pick changes 0 rows; the post-close tick sweeps the missing
   player (N/A, team average, locked) and the week ends `settled`; the Saturday guard raises.
+- **Migration `0031`** (live): the sweep's update branch also finalises an `N/A` row that has a
+  result but was never locked. A pending no-pick the admin had already tapped to L was skipped
+  (`result is null` only) and kept placeholder odds for good; with settlement now routinely
+  ahead of the close that would have been the normal case. Still idempotent (finalised rows are
+  locked) and still confined to the 48h after a close. Rehearsed on the live week, rolled back:
+  one write across two ticks, the other eleven picks byte-identical.
+- **Will, 5 Dec**: his no-pick was rewritten by hand to `BTTS` MK Dons v Cambridge, void
+  `invalid` (result 0, locked), on the admin's instruction. Odds weren't supplied, so the row
+  still carries the old no-pick figure of 1.69 — Average Odds only, never Score.
 - Repo housekeeping: `0029_admin_late_picks.sql` (live since 3 Oct, `admin_upsert_pick`) is now in
   `supabase/migrations/`; its Enter Pick UI is still only on `claude/jhh-late-picks`. The live
   `0028_intl_break_only` migration is still not in this repo.
