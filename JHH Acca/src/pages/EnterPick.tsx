@@ -204,8 +204,8 @@ function EnterPickInner() {
         }}
       >
         <span className="font-bold">Group chat first.</span> Picks are made in the group chat by
-        Friday 8 PM as always — this page just records them, and stays open until Saturday
-        23:59.
+        Friday 8 PM as always — this page just records them, and stays open until{' '}
+        {ukTime(gw.window_closes)}.
       </div>
 
       {isBreak && (

@@ -1,5 +1,50 @@
 # Changelog — The Acca (JHH Acca)
 
+## v0.12.0 — 2026-12-06
+
+App entry stays open until the Wednesday after the weekend. On 5 Dec four JHP picks (Dom, George,
+Sandy, Will) were made in the chat but never transcribed, and were swept to no-picks at midnight.
+The audit log showed the window had really shut at 21:50: settling the eight picks that were in
+flipped the week to `settled`, and both `window_open()` and the client treat anything but
+`scheduled`/`open` as closed. The group-chat deadline (Friday 8 PM, rules §1) is unchanged.
+
+- **Migration `0030`** (live): `create_gameweek` closes windows at `gw_date + 4` 23:59 UK, and the
+  23 scheduled weeks were moved to match (Thu 18:00 → Wed 23:59, so two weeks are never open at
+  once; Wednesday is also where `fetchCurrentGameweek`'s four-day look-back hands over).
+- **`reconcile_gameweek_status(gw)`** replaces the three hand-copied "settled or closed?" tails in
+  `settle_pick`, `admin_upsert_pick` and `admin_edit_pick`. While the window is open a week is only
+  `settled` when every participant has a pick and all are settled; otherwise it stays `open`.
+  After the close it is `settled`/`closed` exactly as before. A manual early `closed` is respected.
+  Internal only (revoked from `PUBLIC`/`anon`/`authenticated`).
+- **`tick_gameweeks`** reconciles after the no-pick sweep, so a week whose last open items were
+  no-picks ends `settled` rather than sitting on `closed`. The sweep itself, the 48h grace and
+  `insert_no_picks` are untouched — no-picks simply land on Wednesday night instead of Saturday.
+- **`admin_edit_pick`** opens at Saturday 23:59 (`least(window_closes, Sat 23:59)`) instead of at
+  window close, so corrections don't wait until Wednesday. A corrected pick is locked, so a player
+  can't overwrite it during late entry. `window_open()` and the picks RLS policies are unchanged:
+  players still can't touch a settled or locked pick.
+- **One-off for 5 Dec** (data, not in the migration): `window_closes` → Wed 9 Dec 23:59, status
+  `open`, and the four swept `N/A` rows un-settled and unlocked so they could be overwritten from
+  Enter Pick. Three were entered within ten minutes.
+- **Frontend**: Enter Pick's banner reads the close time from the gameweek instead of hard-coding
+  "Saturday 23:59"; This Week says "Late entry open" once the weekend has been played;
+  `isMatchday` is capped at the Sunday (an incomplete week would otherwise poll and show
+  "Matchday" until Wednesday); the admin **Edit** link appears once Saturday is over rather than
+  at window close. Rules §1 updated.
+- **Trade-off to know about**: an unsettled, unlocked pick stays editable by its team until it is
+  settled, now through to Wednesday rather than Saturday 23:59 — that includes picks on Sunday
+  matches. Same trust model as before (the chat is the record, every write is audited with
+  IP/UA); settling or locking a pick freezes it.
+- **Until a week is complete** the Gameweeks summary row and the leaderboard's GW-history margin
+  (both keyed on `settled`) wait for the last pick or Wednesday night. Scores and tables don't.
+- Rehearsed against the live 5 Dec week in a rolled-back block as the real admin and a non-admin
+  teammate: all-present-settled-but-one-missing stays `open`; late insert and no-pick overwrite
+  pass RLS; a player edit of a settled pick changes 0 rows; the post-close tick sweeps the missing
+  player (N/A, team average, locked) and the week ends `settled`; the Saturday guard raises.
+- Repo housekeeping: `0029_admin_late_picks.sql` (live since 3 Oct, `admin_upsert_pick`) is now in
+  `supabase/migrations/`; its Enter Pick UI is still only on `claude/jhh-late-picks`. The live
+  `0028_intl_break_only` migration is still not in this repo.
+
 ## v0.11.0 — 2026-11-08
 
 Admins can correct any pick after its window has closed. Prompted by Matt's 7 Nov pick (Southampton

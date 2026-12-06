@@ -5,6 +5,7 @@ import {
   fetchLiveStatuses,
   fetchPickScores,
   fetchSeasons,
+  isLateEntry,
   isMatchday,
 } from '../lib/queries'
 import { useCountdown } from '../hooks/useCountdown'
@@ -83,7 +84,7 @@ function ThisWeekInner() {
       {gwQ.isPending && <Skeleton h={44} r={12} />}
       {gw?.status === 'open' && (
         <LiveBanner pulse right={closesIn}>
-          Window open — closes {ukTime(gw.window_closes)}
+          {isLateEntry(gw) ? 'Late entry open' : 'Window open'} — closes {ukTime(gw.window_closes)}
         </LiveBanner>
       )}
       {gw?.status === 'scheduled' && (

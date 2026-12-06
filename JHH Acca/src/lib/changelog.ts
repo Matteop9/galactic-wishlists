@@ -10,6 +10,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.12.0',
+    date: '2026-12-06',
+    title: 'Late picks, no drama',
+    items: [
+      'Forgot to put your pick in the app? Enter Pick now stays open until Wednesday 23:59 after the weekend — the group chat deadline is still Friday 8 PM',
+      'Results being marked on Saturday night no longer shuts the door on anyone who hasn’t entered yet',
+      'Still nothing in by Wednesday night and it goes down as a no-pick',
+    ],
+  },
+  {
     version: '0.11.0',
     date: '2026-11-08',
     title: 'Missed picks can be fixed',

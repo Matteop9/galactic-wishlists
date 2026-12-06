@@ -164,14 +164,22 @@ export async function fetchCurrentGameweek(): Promise<Gameweek | null> {
   return upcoming ?? settled ?? null
 }
 
-/** Match-day check. The entry window stays open until Saturday midnight, so
-    'open' alone no longer means pre-match — live scores are relevant from the
-    Saturday itself (and while 'closed', i.e. post-window pre-settlement). */
-export const isMatchday = (gw: Gameweek | null | undefined): boolean =>
-  !!gw &&
-  gw.live_enabled &&
-  (gw.status === 'closed' ||
-    (gw.status === 'open' && londonToday() >= gw.gw_date))
+/** Late entry: the weekend has been played but the app window is still open
+    (it runs to the Wednesday after, migration 0030). `today` is Europe/London. */
+export const isLateEntry = (gw: Gameweek | null | undefined): boolean =>
+  !!gw && gw.status === 'open' && londonToday() > gw.gw_date
+
+/** Match-day check. The entry window stays open until the Wednesday after, so
+    'open' alone means neither pre-match nor live — live scores matter on the
+    weekend itself (Saturday, plus Sunday for anything still unsettled) and
+    while 'closed', i.e. post-window pre-settlement. Without the Sunday cap an
+    incomplete week would poll and show "Matchday" until Wednesday night. */
+export const isMatchday = (gw: Gameweek | null | undefined): boolean => {
+  if (!gw || !gw.live_enabled) return false
+  if (gw.status === 'closed') return true
+  const today = londonToday()
+  return gw.status === 'open' && today >= gw.gw_date && today <= addDays(gw.gw_date, 1)
+}
 
 // --- mutations ---
 

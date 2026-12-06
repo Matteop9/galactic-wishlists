@@ -37,7 +37,7 @@ import LivePickChip from '../components/LivePickChip'
 import MatchPanel from '../components/MatchPanel'
 import TeamCombobox from '../components/TeamCombobox'
 import { ChampStars } from '../components/ChampStars'
-import { gwDate, odds2, score2, ukTime } from '../lib/format'
+import { gwDate, londonToday, odds2, score2, ukTime } from '../lib/format'
 import { pickOptionsFor } from '../lib/teams'
 import type { Dispute, Gameweek, LiveState, PickScore, VoidReason } from '../lib/types'
 
@@ -281,12 +281,14 @@ function GameweekDetailInner() {
 
   const loading = gwQ.isPending || picksQ.isPending
 
-  // Players can change picks until the window closes; after that it's admin-only.
+  /* Admin corrections open once Saturday is over (London), even though late
+     entry runs on to the Wednesday after — same boundary as admin_edit_pick
+     (migration 0030; the RPC opens a minute earlier, at 23:59). */
   const canEdit =
     isAdmin &&
     !!gw &&
     !['scheduled', 'skipped'].includes(gw.status) &&
-    Date.now() >= new Date(gw.window_closes).getTime()
+    (londonToday() > gw.gw_date || Date.now() >= new Date(gw.window_closes).getTime())
 
   const sweeps = (weekScores ?? []).filter((w) => w.doubled)
   const liveFor = (pid: string) => live?.find((l) => l.pick_id === pid)
@@ -373,8 +375,8 @@ function GameweekDetailInner() {
                       <span className="font-mono text-[14px] font-semibold" style={{ color: p.result === 0 ? 'var(--color-loss)' : undefined, textDecoration: p.result === 0 ? 'line-through' : undefined }}>
                         {p.method === 'N/A' ? '–' : odds2(p.odds)}
                       </span>
-                      {/* settlement can now precede window close (Sat evening vs
-                          Sat midnight), so 'open' no longer hides the toggles */}
+                      {/* settlement precedes window close (Sat evening vs the
+                          Wednesday after), so 'open' doesn't hide the toggles */}
                       {isAdmin && gw?.status !== 'scheduled' ? (
                         <SettleToggle
                           pick={p}
@@ -546,8 +548,10 @@ function EditPickSheet({ pick, gw, onClose }: { pick: PickScore; gw: Gameweek; o
       >
         <div className="display mb-1 text-lg">EDIT PICK — {pick.name}</div>
         <p className="mb-4 text-[11.5px] text-muted">
-          {gwDate(gw.gw_date)} · window closed {ukTime(gw.window_closes)}. Saves straight to the
-          record, re-scores the week and the tables, and is logged in the audit trail.
+          {gwDate(gw.gw_date)} ·{' '}
+          {Date.now() < new Date(gw.window_closes).getTime() ? 'late entry open until' : 'window closed'}{' '}
+          {ukTime(gw.window_closes)}. Saves straight to the record and locks the pick, re-scores the
+          week and the tables, and is logged in the audit trail.
         </p>
 
         <div className="mb-3 flex gap-2">
