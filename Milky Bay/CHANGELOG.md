@@ -1,5 +1,51 @@
 # Changelog — Milky Bay
 
+## 0.8.0 — 2026-12-13
+
+App entry stays open until the Wednesday after the weekend. The same change The Acca got a week
+earlier (its `0030`). On 12 Dec Tim's two picks were made in the chat but never typed in, the
+Saturday-midnight sweep wrote two −1 no-picks, and an admin trying to reopen the week by hand
+was undone by `mb-gw-tick` within two minutes.
+
+- **Windows close Wednesday 12:00 UK** (`gw_date + 4`), not Saturday 23:59 (`mb_0021`):
+  `create_gameweek` for new weeks, plus the 19 already-scheduled ones. Noon rather than The
+  Acca's 23:59 because the next week's window opens at Wednesday noon and the client hands over
+  to it then; the two windows now meet and never overlap. No-picks are swept at the new close.
+  The chat deadline (Thursday 8pm, rules §1) is untouched, so no `rules_sections` edit.
+- **`upsert_pick`: a pick replaces a no-pick.** Writing over an `is_no_pick` row used to change
+  the wording and leave the flag, `result 0` and `locked` in place, so it still scored −1 and
+  still read "No pick" on the cards; not even an admin could turn a swept no-pick into the real
+  pick. The row now becomes an ordinary pending pick and a `settled` week drops back to awaiting
+  results (`open` inside the window, `closed` after). Who may write is unchanged: admins any
+  time, members only inside the window and only over an unsettled, unlocked row.
+- **`settle_pick`: un-marking inside the window reopens the week.** Undo on a complete, fully
+  marked card sent it to `closed` even with days of window left; the client goes by timestamps
+  and offered an entry form the database refused. It now goes to `open`; after the window,
+  `closed` as before.
+- **Knock-on, deliberate:** members can mark results until 7 days after the close, which is now
+  the Wednesday after next at noon (was the following Saturday night). `src/lib/settle.ts` uses
+  the same sum, so cards and database still agree. The sweep's 48h grace runs Wed noon → Fri
+  noon. A pick stays editable by any member until someone marks its result, now through
+  Wednesday; marking results as they come in is what locks them.
+- **Client**: This Week and Enter Picks show the real close time from `window_closes` instead of
+  a hard-coded "Sat 23:59", with its date (`ukDeadline`, "Wed 16 Dec, 12:00") because the
+  window now opens and closes on a Wednesday at noon, and say "late entry" once the weekend has
+  started. A week that is `settled` inside the window (complete card, everything marked; now
+  the normal Sun–Wed state) no longer shows a countdown or an entry form the server would
+  refuse; Enter Picks says "This week is settled" instead.
+- **One-off, same day (data, not in the migration):** the 12 Dec week was reopened until Wed
+  16 Dec 12:00 and Tim's two swept no-pick rows deleted, so his slots are free to enter.
+- Not built: a screen for an admin to enter a pick into a week after its window has closed. The
+  RPC allows it; Enter Picks only ever targets the current week.
+- Tested: 13 cases rehearsed against the live 12 Dec week inside a rolled-back transaction
+  (member late entry through the `authenticated` role, incomplete card stays open, complete card
+  settles, undo reopens, member overwrite of a settled pick refused, sweep and settle at the new
+  close, member entry after close refused, admin replacing a swept no-pick, admin edit of a
+  settled pick keeping its result, new gameweek closing Wednesday noon). `tsc` + `vite build`
+  pass. This Week and Enter Picks rendered in headless Chromium against a mocked Supabase in six
+  states (late, pre-weekend, settled in-window as member and admin, closed as member and
+  admin); not exercised against the real project with a real login.
+
 ## 0.7.0 — 2026-12-02
 
 Anyone in the syndicate can mark a pick won or lost. Settling was admin-only, which made three

@@ -55,6 +55,18 @@ export function parseOdds(input: string): number | null {
 /** True when the raw input was fractional — worth keeping as odds_display. */
 export const isFractional = (input: string) => /\//.test(input)
 
+/** UK-local deadline with its date, e.g. "Wed 16 Dec, 12:00". The pick window
+    both opens and closes on a Wednesday at noon, so a bare weekday is ambiguous. */
+export const ukDeadline = (iso: string) =>
+  new Date(iso).toLocaleString('en-GB', {
+    timeZone: 'Europe/London',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+
 /** UK-local display of a timestamptz */
 export const ukTime = (iso: string) =>
   new Date(iso).toLocaleString('en-GB', {

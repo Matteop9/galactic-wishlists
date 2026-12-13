@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchCurrentGameweek, fetchPickScores, fetchTeamDictionary, upsertPick } from '../lib/queries'
 import type { TeamUsage } from '../lib/queries'
 import { usePlayer } from '../hooks/usePlayer'
-import { gwDate, parseOdds } from '../lib/format'
+import { gwDate, londonToday, parseOdds, ukDeadline } from '../lib/format'
 import { Avatar, GwStatusChip, Overline, PageTitle } from '../components/ui'
 import { Skeleton } from '../components/Skeleton'
 import TeamCombobox from '../components/TeamCombobox'
@@ -191,11 +191,19 @@ export default function EnterPick() {
   // Derive from the actual timestamps, not just status: the cron flips status
   // only every 5 min, so for a few minutes after Wed noon a 'scheduled' GW is
   // really open (and the server upsert agrees). Admins can edit until settled.
+  // The window now runs to the Wednesday after the weekend (mb_0021), so
+  // 'settled' inside it is routine: the card is complete and fully marked, and
+  // the server refuses member entry (window_open needs scheduled/open).
   const now = Date.now()
   const withinWindow =
-    !!gw && Date.parse(gw.window_opens) <= now && now < Date.parse(gw.window_closes)
-  const windowOpen =
-    gw?.status === 'open' || withinWindow || (isAdmin && gw?.status !== 'settled')
+    !!gw &&
+    gw.status !== 'settled' &&
+    Date.parse(gw.window_opens) <= now &&
+    now < Date.parse(gw.window_closes)
+  const entryOpen = gw?.status === 'open' || withinWindow
+  const windowOpen = entryOpen || (isAdmin && gw?.status !== 'settled')
+  // The weekend has kicked off but the window is still open: late entry.
+  const late = !!gw && londonToday() > gw.gw_date
 
   // Prefill from existing picks for the target player. Odds prefill as
   // decimal even when the pick was saved fractional — the field is decimal-only.
@@ -250,8 +258,15 @@ export default function EnterPick() {
         {gw ? (
           <>
             <span className="font-semibold text-text">{gwDate(gw.gw_date)}</span> — picks go in
-            the group chat by <span className="font-semibold text-text">Thursday 8pm</span>;
-            transcribe them here by Saturday 23:59.
+            the group chat by <span className="font-semibold text-text">Thursday 8pm</span>
+            {entryOpen ? (
+              <>
+                {late ? '; late entry here stays open until ' : '; transcribe them here by '}
+                <span className="font-semibold text-text">{ukDeadline(gw.window_closes)}</span>.
+              </>
+            ) : (
+              '.'
+            )}
           </>
         ) : gwQ.isPending ? (
           <Skeleton w="70%" h={11} />
@@ -291,7 +306,9 @@ export default function EnterPick() {
       {!windowOpen && gw && (
         <div className="mb-4 rounded-[12px] px-3.5 py-2.5 text-[12px]"
           style={{ background: 'rgba(240,101,95,0.08)', color: 'var(--color-loss)' }}>
-          The entry window is {gw.status === 'scheduled' ? 'not open yet' : 'closed'} — picks are locked.
+          {gw.status === 'settled'
+            ? 'This week is settled — picks are locked.'
+            : `The entry window is ${gw.status === 'scheduled' ? 'not open yet' : 'closed'} — picks are locked.`}
         </div>
       )}
 
@@ -316,7 +333,8 @@ export default function EnterPick() {
         {save.isPending ? 'Saving…' : 'Save picks'}
       </button>
       <p className="mt-3 pb-4 text-center text-[11px] text-muted">
-        Miss an acca and it's −1 point. Miss both and it's −2 (rules §1).
+        Miss an acca and it's −1 point. Miss both and it's −2 (rules §1). Anything not in the app
+        when the window closes counts as missed.
       </p>
     </div>
   )

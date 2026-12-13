@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchCurrentGameweek, fetchPickScores, fetchPlayerWeeks } from '../lib/queries'
-import { gwDate, score2 } from '../lib/format'
+import { gwDate, londonToday, score2, ukDeadline } from '../lib/format'
 import { useCountdown } from '../hooks/useCountdown'
 import { GwStatusChip, LoadFailed, Overline, playerColor } from '../components/ui'
 import { Skeleton, SkeletonAccaCard, SkeletonPanel } from '../components/Skeleton'
@@ -30,10 +30,17 @@ export default function ThisWeek() {
   const loading = gwQ.isPending || (!!gw && picksQ.isPending)
   const boardLoading = gwQ.isPending || (!!gw && weeksQ.isPending)
   const now = Date.now()
+  // 'settled' inside the window = complete card, every result marked: nothing
+  // left to enter, so no countdown. The window runs to Wednesday now (mb_0021).
   const windowOpen =
     gw?.status === 'open' ||
-    (!!gw && Date.parse(gw.window_opens) <= now && now < Date.parse(gw.window_closes))
+    (!!gw &&
+      gw.status !== 'settled' &&
+      Date.parse(gw.window_opens) <= now &&
+      now < Date.parse(gw.window_closes))
   const closesIn = useCountdown(windowOpen ? gw?.window_closes : null)
+  // The weekend has kicked off but the window is still open: late entry.
+  const late = !!gw && londonToday() > gw.gw_date
 
   const wPicks = (picks ?? []).filter((p) => p.acca_kind === 'W')
   const rPicks = (picks ?? []).filter((p) => p.acca_kind === 'random')
@@ -55,11 +62,16 @@ export default function ThisWeek() {
         {gw && <GwStatusChip status={gw.status} />}
       </div>
 
-      {windowOpen && (
+      {windowOpen && gw && (
         <div className="mt-3 flex items-center justify-between rounded-[12px] bg-surface px-3.5 py-2.5">
           <span className="text-[12px] text-muted">
-            App entry closes <span className="font-semibold text-text">Sat 23:59</span>
-            <span className="block text-[10.5px]">Real deadline: Thursday 8pm in the chat</span>
+            {late ? 'Late entry closes' : 'App entry closes'}{' '}
+            <span className="font-semibold text-text">{ukDeadline(gw.window_closes)}</span>
+            <span className="block text-[10.5px]">
+              {late
+                ? 'Anything still missing then is a no pick (−1)'
+                : 'Real deadline: Thursday 8pm in the chat'}
+            </span>
           </span>
           <span className="font-mono text-[15px] font-bold" style={{ color: 'var(--color-accent)' }}>
             {closesIn}
