@@ -10,6 +10,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.7.0',
+    date: '2026-12-02',
+    title: 'Anyone can call the results',
+    items: [
+      'Tap any pick on This Week to mark it won or lost. No more waiting for an admin, and Undo is there if you fat-finger it',
+      'You can mark anyone\'s pick, not just your own, from Wednesday noon until the following Saturday night. After that the week is history and only an admin can change it',
+      'Postponed or invalid picks and no-pick penalties are still an admin call',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-09-02',
     title: 'Pages that fill in, not flash',

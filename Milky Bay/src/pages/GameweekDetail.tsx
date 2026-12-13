@@ -6,6 +6,7 @@ import { GwStatusChip, LoadFailed, Overline, PageTitle, playerColor } from '../c
 import { Skeleton, SkeletonAccaCard, SkeletonPanel } from '../components/Skeleton'
 import { Honours, ShamedName } from '../components/Honours'
 import AccaCard from '../components/AccaCard'
+import { canSettleGameweek, canSettlePick } from '../lib/settle'
 
 export default function GameweekDetail() {
   const { id } = useParams<{ id: string }>()
@@ -35,6 +36,8 @@ export default function GameweekDetail() {
 
   const wPicks = (picks ?? []).filter((p) => p.acca_kind === 'W')
   const rPicks = (picks ?? []).filter((p) => p.acca_kind === 'random')
+  const canSettle = canSettleGameweek(gw)
+  const awaitingResults = (picks ?? []).some((p) => canSettlePick(p) && p.result == null)
   const board = [...(weeks ?? [])]
     .filter((w) => w.week_points != null)
     .sort((a, b) => Number(b.week_points) - Number(a.week_points))
@@ -54,8 +57,14 @@ export default function GameweekDetail() {
           </>
         )}
         {!loading && (gwQ.isError || picksQ.isError) && <LoadFailed what="this gameweek" />}
-        {!loading && wPicks.length > 0 && <AccaCard kind="W" picks={wPicks} />}
-        {!loading && rPicks.length > 0 && <AccaCard kind="random" picks={rPicks} />}
+        {!loading && canSettle && awaitingResults && (
+          <p className="-mb-1.5 px-1 text-[11.5px] text-muted">
+            Results in? Tap a pick to mark it <span className="font-semibold" style={{ color: 'var(--color-win)' }}>won</span> or{' '}
+            <span className="font-semibold" style={{ color: 'var(--color-loss)' }}>lost</span>. Anyone can.
+          </p>
+        )}
+        {!loading && wPicks.length > 0 && <AccaCard kind="W" picks={wPicks} canSettle={canSettle} />}
+        {!loading && rPicks.length > 0 && <AccaCard kind="random" picks={rPicks} canSettle={canSettle} />}
         {!loading && picks && picks.length === 0 && (
           <div className="rounded-[14px] bg-surface px-4 py-8 text-center text-[13px] text-muted">
             No picks recorded for this week.

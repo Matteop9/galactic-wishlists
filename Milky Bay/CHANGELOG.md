@@ -1,5 +1,40 @@
 # Changelog — Milky Bay
 
+## 0.7.0 — 2026-12-02
+
+Anyone in the syndicate can mark a pick won or lost. Settling was admin-only, which made three
+admins the bottleneck for every result.
+
+- **`settle_pick` opened to members** (`mb_0020`). Same RPC, same signature, same grants; the
+  `is_admin()` gate becomes `is_player()` plus member limits. A member can set a real pick to
+  won, lost or back to pending, on anyone's pick, from the moment the pick window opens until
+  7 days after it closes (the following Saturday night). Still admin-only: voiding
+  (postponed / invalid) and un-voiding, no-pick rows (the -1 marker, which a "clear" would
+  otherwise erase), skipped gameweeks, and anything older than the 7 days. The existing audit
+  trigger already records who changed each pick, so there is no new stamp column.
+- **Premature-settle lockout fixed in the same function.** `settle_pick` used to flip the
+  gameweek to `settled` as soon as every entered pick had a result. Harmless while admins
+  settled in one batch after the weekend, but members will mark Friday-night results as they
+  happen, and `settled` shuts `window_open()` for anyone whose picks aren't in yet. While the
+  pick window is still open it now only settles a complete card (every playing member has both
+  accas); an incomplete one stays `open`.
+- **`tick_gameweeks`** gains one statement in the 48h sweep loop: after the no-pick sweep, a
+  `closed` gameweek with at least one real pick and nothing pending becomes `settled`. Without
+  it, a card held open by the rule above would sit on `closed` until someone re-marked a pick.
+- **`AccaCard`** takes `canSettle`. Tapping a leg (every leg now, not only the long ones) opens
+  Won / Lost, plus Undo once it has a result. Two taps by design, so scrolling can't settle
+  anything. The mutation awaits the `pickScores` refetch before folding the leg, so the tick or
+  cross is on screen when the buttons go. A server refusal shows inline under the buttons. The
+  row drops `role="button"` while it holds real buttons (no nested interactive roles), and an
+  open W leg keeps its crest.
+- **`src/lib/settle.ts`**: `canSettleGameweek` mirrors the database's 7-day window so the cards
+  only offer buttons the server will accept; `canSettlePick` hides them on no-picks and voids.
+  Admins get the same window on the cards and keep the Admin page for older weeks and voids.
+- This Week and Gameweek detail show a one-line hint while any real pick is still pending.
+- Tested: `mb_0020` against a local Postgres running the real `mb_0001`/`0002`/`0008` (45
+  cases: who, when, what, gameweek status transitions, the tick sweep), and the card flow in a
+  browser against a mocked Supabase (14 checks).
+
 ## 0.6.0 — 2026-09-02
 
 Loading states and motion — ported from The Acca v0.10.0. This release also finally **ships
